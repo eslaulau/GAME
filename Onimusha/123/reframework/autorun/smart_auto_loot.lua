@@ -4,7 +4,7 @@
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.1"
+local VERSION = "1.3.2"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -79,6 +79,12 @@ local KIND_NAMES = {
     [GATHER] = "采集物 / 地面物品",
     [HOZUKI] = "鬼灯",
     [CHEST] = "普通宝箱"
+}
+
+local KIND_COLORS = {
+    [GATHER] = 0xFF62E58A,
+    [HOZUKI] = 0xFF55CFFF,
+    [CHEST] = 0xFFFFC85A
 }
 local kind_cache = {}
 
@@ -267,6 +273,7 @@ local function scan()
                                 found[#found + 1] = {
                                     name = label,
                                     kind = KIND_NAMES[kind] or "物品",
+                                    kind_id = kind,
                                     distance = math.sqrt(distance_sq),
                                     position = p
                                 }
@@ -307,7 +314,8 @@ re.on_frame(function()
         local entry = entries[i]
         if entry.position ~= nil then
             local label = string.format("%s  %.1f米", entry.name, entry.distance)
-            pcall(draw.world_text, label, entry.position, 0xFFFFFFFF)
+            local color = KIND_COLORS[entry.kind_id] or 0xFFFFFFFF
+            pcall(draw.world_text, label, entry.position, color)
         end
     end
 end)
@@ -346,12 +354,17 @@ re.on_draw_ui(function()
 
     imgui.separator()
     imgui.text("附近目标（按距离排序，最多显示 " .. MAX_ROWS .. " 项）")
+    imgui.text_colored("绿色：采集物 / 地面物品", 0xFF62E58A)
+    imgui.same_line()
+    imgui.text_colored("蓝色：鬼灯", 0xFF55CFFF)
+    imgui.same_line()
+    imgui.text_colored("橙色：普通宝箱", 0xFFFFC85A)
     if #entries == 0 then
         imgui.text("当前扫描范围内没有可识别目标")
     else
         for i = 1, math.min(#entries, MAX_ROWS) do
             local entry = entries[i]
-            imgui.text(string.format("%02d  %s  |  %.1f 米", i, entry.name, entry.distance))
+            imgui.text(string.format("%s  |  %.1f 米", entry.name, entry.distance))
         end
     end
 
