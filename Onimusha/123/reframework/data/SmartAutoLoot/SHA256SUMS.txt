@@ -1,6 +1,3 @@
-df38a6fe0ac7fc095870aab8ba7a1e6013a788aef61c558d9cac5bc14034f5f8  modinfo.ini
-7c311a339b2d40191c05ea278cc6a25ead58bfab49e7fae5b2976d4be418620e  reframework/autorun/smart_auto_loot.lua
-96f5eebcfd83d18cc8cde9f8cffc4bc79e58d29d5938ebed9df48b52c695ab43  reframework/data/SmartAutoLoot/CHANGELOG.md
-71cdea3102bcf6aa604971220a940a57f7d7c66874c2588ff8f4f535c48bc844  reframework/data/SmartAutoLoot/LICENSE
-032f51d6a069f20ce9573192f998becdf264991e24ecdcb31964f61923dbd3eb  reframework/data/SmartAutoLoot/README.md
-89c39e4ce5fac5c77b91563a07393618df7f20998355c2c60ee3c783335b4fe3  screenshot.jpg
+The original Smart Auto Loot 1.0.0 checksums below are no longer applicable after modification.
+This repository copy is the modified read-only Nearby Item Radar 1.3.0.
+Regenerate SHA-256 checksums from the final packaged files before publishing a release.
