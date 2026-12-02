@@ -4,7 +4,7 @@
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.0"
+local VERSION = "1.3.1"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -267,7 +267,8 @@ local function scan()
                                 found[#found + 1] = {
                                     name = label,
                                     kind = KIND_NAMES[kind] or "物品",
-                                    distance = math.sqrt(distance_sq)
+                                    distance = math.sqrt(distance_sq),
+                                    position = p
                                 }
                             end
                         end
@@ -293,6 +294,21 @@ re.on_frame(function()
     if not ok then
         status = "扫描异常：" .. tostring(err)
         entries = {}
+    end
+end)
+
+-- Draw labels in the actual game world. The REFramework menu list alone
+-- does not render anything over the game scene.
+re.on_frame(function()
+    if not cfg.enabled then return end
+    if type(draw) ~= "table" or type(draw.world_text) ~= "function" then return end
+
+    for i = 1, math.min(#entries, MAX_ROWS) do
+        local entry = entries[i]
+        if entry.position ~= nil then
+            local label = string.format("%s  %.1f米", entry.name, entry.distance)
+            pcall(draw.world_text, label, entry.position, 0xFFFFFFFF)
+        end
     end
 end)
 
