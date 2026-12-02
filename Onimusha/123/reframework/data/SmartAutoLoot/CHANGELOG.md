@@ -1,4 +1,8 @@
-# Changelog
+# 更新记录
 
-## 1.0.0
-- First release: automatic pickup of gathering spots, loose items, Hozuki plants and plain chests, with an adjustable radius (1 m to 50 m) and safety filters.
+## 1.3.0
+- 将自动拾取改为只读附近物品雷达。
+- 删除自动拾取、开启宝箱和成功交互调用。
+- 保留原版搜索列表、目标识别、可交互状态判断及主要筛选逻辑。
+- 增加游戏物品名称解析、距离排序和中文设置界面。
+- 沿用 smart_auto_loot.json，兼容原版配置字段。
