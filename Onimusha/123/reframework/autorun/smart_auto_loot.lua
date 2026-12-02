@@ -162,10 +162,8 @@ end
 
 -- The game supplies localized item names through its own item helper.
 local item_helper = nil
-local item_helper_checked = false
 local function get_item_helper()
-    if item_helper_checked then return item_helper end
-    item_helper_checked = true
+    if item_helper ~= nil then return item_helper end
 
     local manager = sdk.get_managed_singleton("app.SaveDataManager")
     local helper = call(manager, "get_Helper") or get(manager, "_Helper")
@@ -178,6 +176,8 @@ local function get_item_helper()
     if item_helper == nil then
         item_helper = sdk.get_managed_singleton("app.SaveDataHelper_Item")
     end
+    -- The save helpers may not exist during the first stable frame; retry
+    -- on later scans instead of permanently caching an early nil result.
     return item_helper
 end
 
