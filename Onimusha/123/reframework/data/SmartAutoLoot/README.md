@@ -1,44 +1,23 @@
-# Smart Auto Loot - Automatic Item Collection
+# 附近物品雷达 1.3.0
 
-A REFramework script for **Onimusha: Way of the Sword** that picks up items around you automatically.
+基于 Smart Auto Loot 1.0.0（原作者 william1205）修改。
 
-## What it does
-- Collects **gathering spots and loose items**, **Hozuki plants** and **plain treasure chests** within the
-  radius you choose: **1 m to 50 m** (default 8 m), with 4 / 8 / 15 / 30 m buttons.
-- Pickups go through the game's own interact calls, so you get the normal item notices and progress.
-- **Safety filters**: only ordinary pickups are taken (equipment, growth materials, tributes, medicine-bag
-  materials, appearance items). Key items, scrolls, unknown or empty item lists, hidden, floating and
-  dialogue chests are always left for you. It pauses during combat and while loading.
-- Optional: only collect things that are on screen.
+## 功能
+- 读取游戏原生 `GM_LOOKAT` 和 `DROP_ITEM` 搜索列表。
+- 识别采集物/地面物品、鬼灯、普通宝箱。
+- 尝试调用游戏自身 Item Helper 显示本地化物品名称；名称无法解析时显示目标类型。
+- 显示距离，按距离由近到远排列，最多显示 16 项。
+- 支持 1–50 米扫描半径、4/8/15/30 米快捷设置。
+- 可分别开关目标类别、屏幕内筛选和战斗暂停。
 
-## Requirements
-- Onimusha: Way of the Sword (Steam)
-- [REFramework](https://github.com/praydog/REFramework-nightly/releases) (nightly build)
+## 只读保证
+本版本删除了原版的自动拾取执行路径，不调用 `onInteract` 或 `onGmInteract_Success`。不会自动拾取、开启宝箱、触发交互或写入游戏存档。
 
-Made for the Steam release, game version 1.000.001 (build 24769601).
+## 安装
+将 `reframework` 文件夹复制到游戏目录（与游戏 exe 同级）。
 
-## Installation
-- **Fluffy Mod Manager**: put the zip in `Games\Onimusha5\Mods` and tick it.
-- **Vortex**: install the zip, then tick it in Fluffy Mod Manager.
-- **Manual**: extract the `reframework` folder into the game folder (next to `OnimushaWotS.exe`).
+## 配置
+沿用原版 `reframework/data/smart_auto_loot.json`，兼容原版同名设置项。更新前建议备份配置文件。
 
-Do not use it together with another auto-pickup mod.
-
-## Settings
-**Insert** > **Script Generated UI > Smart Auto Loot**: Enabled, Pickup radius (drag, or Ctrl+click to
-type), presets, and switches for each kind of pickup, on-screen only and pausing in combat.
-Settings are kept in `reframework\data\smart_auto_loot.json`.
-
-## How it works
-A few times a second the script reads the game's own list of nearby interactive objects and takes one
-eligible item per check. It uses no hooks and does nothing when nothing is in reach. Collected items are
-saved by the game as usual; back up your save if you want to be able to undo pickups.
-
-- Works together with Oni's Blessing, Bishamon's Might, Oni's Harvest and Unlimited Bow Range.
-- Game updates: only type, method and value names are used, never memory addresses.
-
-## Uninstall
-Untick it in Fluffy Mod Manager, or delete `reframework\autorun\smart_auto_loot.lua`.
-
-## License
-See `LICENSE`: re-upload and monetisation are not allowed; modification and asset use are allowed with credit.
+## 原作者与授权
+扫描逻辑基于 Smart Auto Loot 1.0.0，原作者 william1205。按原授权保留署名及 LICENSE。原作者许可允许修改，但禁止转售或付费分发。
