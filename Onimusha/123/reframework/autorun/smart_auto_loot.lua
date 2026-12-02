@@ -4,7 +4,7 @@
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.3"
+local VERSION = "1.3.4"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -185,12 +185,25 @@ local function clean_item_name(value)
     if type(value) ~= "string" then return nil end
     local name = value:gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" or name == "設定されていません" then return nil end
-    -- Never expose raw internal IDs as display names.
-    if name:match("^%d+$") or name:match("^0[xX][%da-fA-F]+$")
-        or name:match("^[Ii][Tt][Ee][Mm][_%-%s]*%d+$")
-        or name:match("^[Ii][Dd][：:]?%s*[%w_%-]+$") then
+
+    -- Some game helper variants return an item key together with the
+    -- localized label. Remove numeric key wrappers/prefixes/suffixes first.
+    name = name:gsub("^%[%s*[%w_%-]+%s*%]%s*", "")
+    name = name:gsub("^[Ii][Dd][：:%s_%-]*[%w_%-]+[%s:：%-]+", "")
+    name = name:gsub("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+[%s:：%-]+", "")
+    name = name:gsub("^%d+[%s:：_%-]+", "")
+    name = name:gsub("[%s%(（#：:_%-]*%d+[%s%)）]*$", "")
+    name = name:gsub("^%s+", ""):gsub("%s+$", "")
+
+    -- A remaining numeric/alphanumeric token is an internal key, not a name.
+    if name == "" or name:match("^%d+$") or name:match("^0[xX][%da-fA-F]+$")
+        or name:match("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+$")
+        or name:match("^[Ii][Dd][：:]?%s*[%w_%-]+$")
+        or name:match("^[%w_%-]+$") and name:match("%d") then
         return nil
     end
+    -- Never display strings that still contain a numeric item identifier.
+    if name:match("%d") then return nil end
     return name
 end
 
