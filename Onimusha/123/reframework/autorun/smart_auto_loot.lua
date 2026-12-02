@@ -1,10 +1,10 @@
--- Onimusha Nearby Item Radar 1.3.0
+-- Onimusha Nearby Item Radar 1.3.3
 -- Based on Smart Auto Loot 1.0.0 by william1205.
 -- Read-only radar for Onimusha: Way of the Sword.
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.2"
+local VERSION = "1.3.3"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -98,8 +98,16 @@ local function kind_of(g)
     if cached ~= nil then return cached end
 
     local kind = SKIP
-    if type_name == "app.Gm002_007" then
+    if type_name == "app.Gm002_007" or type_name:find("Gm002_007", 1, true) then
         kind = HOZUKI
+    else
+        local ok_hozuki, is_hozuki = pcall(function() return td:is_a("app.Gm002_007") end)
+        if ok_hozuki and is_hozuki then kind = HOZUKI end
+    end
+
+    if kind == SKIP and type_name == "app.Gm002_001" then
+        kind = CHEST
+    elseif kind == SKIP then
     elseif type_name == "app.Gm002_001" then
         kind = CHEST
     else
@@ -174,15 +182,28 @@ local function get_item_helper()
     return item_helper
 end
 
+local function clean_item_name(value)
+    if type(value) ~= "string" then return nil end
+    local name = value:gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" or name == "設定されていません" then return nil end
+    -- Never expose raw internal IDs as display names.
+    if name:match("^%d+$") or name:match("^0[xX][%da-fA-F]+$")
+        or name:match("^[Ii][Tt][Ee][Mm][_%-%s]*%d+$")
+        or name:match("^[Ii][Dd][：:]?%s*[%w_%-]+$") then
+        return nil
+    end
+    return name
+end
+
 local function item_name(item_id)
     if type(item_id) ~= "number" then return nil end
     local helper = get_item_helper()
     if helper == nil then return nil end
 
-    local name = call(helper, "getItemFullName", item_id)
-    if type(name) == "string" and name ~= "" and name ~= "設定されていません" then
-        return name
-    end
+    local name = clean_item_name(call(helper, "getItemFullName", item_id))
+    if name ~= nil then return name end
+    name = clean_item_name(call(helper, "getItemName", item_id))
+    if name ~= nil then return name end
     return nil
 end
 
@@ -192,16 +213,31 @@ local function get_item_names(gimmick)
     local pair_list = call(unique, "getIdAmountPairItemList")
     if pair_list == nil then return nil end
 
-    local ok_count, count = pcall(pair_list.get_size, pair_list)
-    if not ok_count or type(count) ~= "number" or count <= 0 then return nil end
+    -- RE Engine managed arrays commonly expose _Array/_Count rather than
+    -- get_size/get_element. Support both layouts to avoid losing item names.
+    local array = get(pair_list, "_Array")
+    local count = get(pair_list, "_Count")
+    local use_managed_array = array ~= nil and type(count) == "number"
+    if not use_managed_array then
+        local ok_count, legacy_count = pcall(function() return pair_list:get_size() end)
+        if ok_count and type(legacy_count) == "number" then count = legacy_count
+        else return nil end
+    end
+    if count <= 0 then return nil end
 
     local names, seen = {}, {}
     for i = 0, math.min(count - 1, 5) do
-        local ok_entry, entry = pcall(pair_list.get_element, pair_list, i)
-        if ok_entry and entry ~= nil then
-            local id = get(entry, "_ItemID")
+        local entry = nil
+        if use_managed_array then
+            entry = call(array, "GetValue", i)
+        else
+            local ok_entry, legacy_entry = pcall(function() return pair_list:get_element(i) end)
+            if ok_entry then entry = legacy_entry end
+        end
+        if entry ~= nil then
+            local id = get(entry, "_ItemID") or get(entry, "ItemID")
             if type(id) ~= "number" then
-                id = id and (call(id, "get_Value") or get(id, "_Value"))
+                id = id and (call(id, "get_Value") or get(id, "_Value") or get(id, "Value"))
             end
             if type(id) == "number" and not seen[id] then
                 seen[id] = true
@@ -216,10 +252,17 @@ local function get_item_names(gimmick)
 end
 
 -- Keep the original mod's availability checks, but do not call any interaction method.
-local function eligible(gimmick)
-    if get(gimmick, "_IsEnabledItem") ~= true then return false end
+local function eligible(gimmick, kind)
     if get(gimmick, "_IsEventMode") == true then return false end
-    if call(gimmick, "onGmInteract_CheckOpenPopIcon") ~= true then return false end
+
+    local enabled = get(gimmick, "_IsEnabledItem")
+    if enabled == false then return false end
+    -- Hozuki does not consistently expose the same item/icon state as
+    -- ordinary pickups. Do not hide it merely because those checks return nil.
+    if kind ~= HOZUKI and enabled ~= true then return false end
+
+    local can_open = call(gimmick, "onGmInteract_CheckOpenPopIcon")
+    if kind ~= HOZUKI and can_open ~= true then return false end
     if call(gimmick, "onGmInteract_CheckDisablePopIcon") == true then return false end
     return true
 end
@@ -263,7 +306,7 @@ local function scan()
                         or (kind == HOZUKI and cfg.hozuki)
                         or (kind == CHEST and cfg.chests)
 
-                    if wanted and eligible(gimmick) then
+                    if wanted and eligible(gimmick, kind) then
                         local p = position(gimmick)
                         if p ~= nil then
                             local dx, dy, dz = p.x - player.x, p.y - player.y, p.z - player.z
