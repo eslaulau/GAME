@@ -98,16 +98,15 @@ local function kind_of(g)
     if cached ~= nil then return cached end
 
     local kind = SKIP
-    if type_name == "app.Gm002_007" or type_name:find("Gm002_007", 1, true) then
-        kind = HOZUKI
-    else
-        local ok_hozuki, is_hozuki = pcall(function() return td:is_a("app.Gm002_007") end)
-        if ok_hozuki and is_hozuki then kind = HOZUKI end
+    local is_hozuki = type_name == "app.Gm002_007"
+        or type_name:find("Gm002_007", 1, true) ~= nil
+    if not is_hozuki then
+        local ok, value = pcall(function() return td:is_a("app.Gm002_007") end)
+        is_hozuki = ok and value == true
     end
 
-    if kind == SKIP and type_name == "app.Gm002_001" then
-        kind = CHEST
-    elseif kind == SKIP then
+    if is_hozuki then
+        kind = HOZUKI
     elseif type_name == "app.Gm002_001" then
         kind = CHEST
     else
