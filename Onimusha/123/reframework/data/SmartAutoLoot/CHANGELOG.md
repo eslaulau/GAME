@@ -1,3 +1,8 @@
+## 1.3.7
+- Restore the original Smart Auto Loot `get_size/get_element` item-list access as the primary path.
+- Resolve localized names through the game's `app.GA` item master data before SaveDataHelper fallbacks.
+- Keep world labels limited to item name and distance; never use target category as the item-name fallback.
+
 ## 1.3.6
 - Fixed localized item-name conversion for managed string return values.
 - Removed the over-aggressive rule that rejected every item name containing digits.
