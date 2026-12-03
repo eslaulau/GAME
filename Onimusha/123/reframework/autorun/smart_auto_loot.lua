@@ -4,7 +4,7 @@
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.4"
+local VERSION = "1.3.5"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -219,6 +219,28 @@ local function item_name(item_id)
     return nil
 end
 
+local function display_item_name(value)
+    local name = clean_item_name(value)
+    if name == nil then return nil end
+
+    -- The helper may prepend a target category to the actual localized item
+    -- name. The world marker should contain only the item name.
+    local prefixes = {
+        "采集物 / 地面物品", "采集物/地面物品",
+        "采集物", "地面物品", "收集物品", "收集物",
+        "道具", "物品"
+    }
+    for _, prefix in ipairs(prefixes) do
+        if name:sub(1, #prefix) == prefix then
+            name = name:sub(#prefix + 1):gsub("^%s*[:：、%-]?%s*", "")
+            break
+        end
+    end
+    name = name:gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" then return nil end
+    return name
+end
+
 local function get_item_names(gimmick)
     local context = call(gimmick, "get_GimmickContext")
     local unique = get(context, "Unique")
@@ -253,7 +275,7 @@ local function get_item_names(gimmick)
             end
             if type(id) == "number" and not seen[id] then
                 seen[id] = true
-                local name = item_name(id)
+                local name = display_item_name(item_name(id))
                 if name ~= nil then names[#names + 1] = name end
             end
         end
@@ -324,7 +346,7 @@ local function scan()
                             local dx, dy, dz = p.x - player.x, p.y - player.y, p.z - player.z
                             local distance_sq = dx * dx + dy * dy + dz * dz
                             if distance_sq <= radius_sq and (not cfg.on_screen or on_screen(p)) then
-                                local label = get_item_names(gimmick) or KIND_NAMES[kind] or "附近目标"
+                                local label = get_item_names(gimmick) or "未知物品"
                                 found[#found + 1] = {
                                     name = label,
                                     kind = KIND_NAMES[kind] or "物品",
