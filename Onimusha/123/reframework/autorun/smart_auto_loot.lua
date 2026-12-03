@@ -1,10 +1,10 @@
--- Onimusha Nearby Item Radar 1.3.8
+-- Onimusha Nearby Item Radar 1.3.3
 -- Based on Smart Auto Loot 1.0.0 by william1205.
 -- Read-only radar for Onimusha: Way of the Sword.
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.8"
+local VERSION = "1.3.4"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -182,163 +182,41 @@ local function get_item_helper()
 end
 
 local function clean_item_name(value)
-    -- Depending on the RE Engine binding, a managed System.String may not
-    -- arrive as a native Lua string. Convert it before applying name filters.
-    if type(value) ~= "string" then
-        local converted = call(value, "ToString")
-        if type(converted) == "string" then
-            value = converted
-        else
-            local ok, text_value = pcall(tostring, value)
-            if ok and type(text_value) == "string"
-                and not text_value:match("^userdata:")
-                and not text_value:match("^table:") then
-                value = text_value
-            else
-                return nil
-            end
-        end
-    end
-
+    if type(value) ~= "string" then return nil end
     local name = value:gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" or name == "設定されていません" then return nil end
 
-    -- Remove only recognizable internal-key wrappers. Do not reject ordinary
-    -- localized names merely because the actual item name contains digits.
+    -- Some game helper variants return an item key together with the
+    -- localized label. Remove numeric key wrappers/prefixes/suffixes first.
     name = name:gsub("^%[%s*[%w_%-]+%s*%]%s*", "")
     name = name:gsub("^[Ii][Dd][：:%s_%-]*[%w_%-]+[%s:：%-]+", "")
     name = name:gsub("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+[%s:：%-]+", "")
     name = name:gsub("^%d+[%s:：_%-]+", "")
+    name = name:gsub("[%s%(（#：:_%-]*%d+[%s%)）]*$", "")
     name = name:gsub("^%s+", ""):gsub("%s+$", "")
 
+    -- A remaining numeric/alphanumeric token is an internal key, not a name.
     if name == "" or name:match("^%d+$") or name:match("^0[xX][%da-fA-F]+$")
         or name:match("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+$")
         or name:match("^[Ii][Dd][：:]?%s*[%w_%-]+$")
         or name:match("^[%w_%-]+$") and name:match("%d") then
         return nil
     end
+    -- Never display strings that still contain a numeric item identifier.
+    if name:match("%d") then return nil end
     return name
-end
-
-local item_master = nil
-local item_data_debugged = {}
-local function get_item_master()
-    if item_master ~= nil then return item_master end
-    local ok, master = pcall(function()
-        local ga = sdk.find_type_definition("app.GA")
-        local method = ga and ga:get_method("get_VariousData")
-        local various = method and method:call(nil)
-        return call(various, "get_ItemData")
-    end)
-    if ok and master ~= nil then item_master = master end
-    return item_master
-end
-
-local function debug_item_data(data, item_id)
-    if data == nil then return end
-    local ok_td, td = pcall(data.get_type_definition, data)
-    if not ok_td or td == nil then
-        log.info(LOG_TAG .. "ItemData inspect: item_id=" .. tostring(item_id) .. " type unavailable")
-        return
-    end
-    local ok_name, type_name = pcall(td.get_full_name, td)
-    type_name = ok_name and type_name or "unknown"
-    if item_data_debugged[type_name] then return end
-    item_data_debugged[type_name] = true
-
-    log.info(LOG_TAG .. "ItemData type=" .. tostring(type_name) .. " item_id=" .. tostring(item_id))
-    local ok_fields, fields = pcall(td.get_fields, td)
-    if ok_fields and type(fields) == "table" then
-        for _, field in ipairs(fields) do
-            local ok_field_name, field_name = pcall(field.get_name, field)
-            if ok_field_name and type(field_name) == "string"
-                and field_name:lower():find("name", 1, true) then
-                local value = get(data, field_name)
-                log.info(LOG_TAG .. "ItemData field " .. field_name .. "=" .. tostring(value))
-            end
-        end
-    else
-        log.info(LOG_TAG .. "ItemData fields enumeration unavailable")
-    end
-
-    local ok_methods, methods = pcall(td.get_methods, td)
-    if ok_methods and type(methods) == "table" then
-        for _, method in ipairs(methods) do
-            local ok_method_name, method_name = pcall(method.get_name, method)
-            if ok_method_name and type(method_name) == "string"
-                and method_name:lower():find("name", 1, true) then
-                local ok_value, value = pcall(data.call, data, method_name)
-                log.info(LOG_TAG .. "ItemData method " .. method_name .. " => "
-                    .. (ok_value and tostring(value) or "call failed"))
-            end
-        end
-    else
-        log.info(LOG_TAG .. "ItemData methods enumeration unavailable")
-    end
-end
-
-local function item_data_name(item_id)
-    local master = get_item_master()
-    if master == nil then return nil end
-    local id = item_id & 0xFFFFFFFF
-    local data = call(master, "getDataByFixedId", id)
-    if data == nil then return nil end
-
-    debug_item_data(data, id)
-
-    -- Try only accessors that can be verified at runtime; inspect output type
-    -- and keep nil/non-string engine wrappers out of the on-screen label.
-    for _, accessor in ipairs({ "get_FullName", "get_Name", "getName", "getItemName",
-        "get_NameText", "get_NameString", "get_DisplayName", "get_ItemName" }) do
-        local value = call(data, accessor)
-        local name = clean_item_name(value)
-        if name ~= nil then return name end
-    end
-    for _, field in ipairs({ "_FullName", "_Name", "Name", "_NameText",
-        "_NameString", "_DisplayName", "_ItemName" }) do
-        local name = clean_item_name(get(data, field))
-        if name ~= nil then return name end
-    end
-    return nil
 end
 
 local function item_name(item_id)
     if type(item_id) ~= "number" then return nil end
-
-    -- Prefer the game's item master data (same database used by the original
-    -- Smart Auto Loot for item categories), then try SaveDataHelper variants.
-    local name = item_data_name(item_id)
-    if name ~= nil then return name end
-
     local helper = get_item_helper()
     if helper == nil then return nil end
-    name = clean_item_name(call(helper, "getItemFullName", item_id))
+
+    local name = clean_item_name(call(helper, "getItemFullName", item_id))
     if name ~= nil then return name end
     name = clean_item_name(call(helper, "getItemName", item_id))
     if name ~= nil then return name end
     return nil
-end
-
-local function display_item_name(value)
-    local name = clean_item_name(value)
-    if name == nil then return nil end
-
-    -- The helper may prepend a target category to the actual localized item
-    -- name. The world marker should contain only the item name.
-    local prefixes = {
-        "采集物 / 地面物品", "采集物/地面物品",
-        "采集物", "地面物品", "收集物品", "收集物",
-        "道具", "物品"
-    }
-    for _, prefix in ipairs(prefixes) do
-        if name:sub(1, #prefix) == prefix then
-            name = name:sub(#prefix + 1):gsub("^%s*[:：、%-]?%s*", "")
-            break
-        end
-    end
-    name = name:gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" then return nil end
-    return name
 end
 
 local function get_item_names(gimmick)
@@ -347,20 +225,17 @@ local function get_item_names(gimmick)
     local pair_list = call(unique, "getIdAmountPairItemList")
     if pair_list == nil then return nil end
 
-    -- Keep the original mod's proven get_size/get_element access first.
-    -- Fall back to the managed-array layout only when that API is unavailable.
-    local ok_count, legacy_count = pcall(function() return pair_list:get_size() end)
-    local array, count, use_managed_array
-    if ok_count and type(legacy_count) == "number" then
-        count = legacy_count
-        use_managed_array = false
-    else
-        array = get(pair_list, "_Array")
-        count = get(pair_list, "_Count")
-        use_managed_array = array ~= nil and type(count) == "number"
+    -- RE Engine managed arrays commonly expose _Array/_Count rather than
+    -- get_size/get_element. Support both layouts to avoid losing item names.
+    local array = get(pair_list, "_Array")
+    local count = get(pair_list, "_Count")
+    local use_managed_array = array ~= nil and type(count) == "number"
+    if not use_managed_array then
+        local ok_count, legacy_count = pcall(function() return pair_list:get_size() end)
+        if ok_count and type(legacy_count) == "number" then count = legacy_count
+        else return nil end
     end
-    if not use_managed_array and (type(count) ~= "number" or count <= 0) then return nil end
-    if type(count) ~= "number" or count <= 0 then return nil end
+    if count <= 0 then return nil end
 
     local names, seen = {}, {}
     for i = 0, math.min(count - 1, 5) do
@@ -378,7 +253,7 @@ local function get_item_names(gimmick)
             end
             if type(id) == "number" and not seen[id] then
                 seen[id] = true
-                local name = display_item_name(item_name(id))
+                local name = item_name(id)
                 if name ~= nil then names[#names + 1] = name end
             end
         end
@@ -449,7 +324,7 @@ local function scan()
                             local dx, dy, dz = p.x - player.x, p.y - player.y, p.z - player.z
                             local distance_sq = dx * dx + dy * dy + dz * dz
                             if distance_sq <= radius_sq and (not cfg.on_screen or on_screen(p)) then
-                                local label = get_item_names(gimmick) or "名称读取失败"
+                                local label = get_item_names(gimmick) or KIND_NAMES[kind] or "附近目标"
                                 found[#found + 1] = {
                                     name = label,
                                     kind = KIND_NAMES[kind] or "物品",
