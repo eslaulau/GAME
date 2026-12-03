@@ -240,17 +240,12 @@ local function item_data_name(item_id)
     if data == nil then return nil end
 
     -- Try the localized name accessors exposed by different ItemData builds.
-    local candidates = {
-        call(data, "get_FullName"),
-        call(data, "get_Name"),
-        call(data, "getName"),
-        call(data, "getItemName"),
-        get(data, "_FullName"),
-        get(data, "_Name"),
-        get(data, "Name")
-    }
-    for _, value in ipairs(candidates) do
-        local name = clean_item_name(value)
+    for _, accessor in ipairs({ "get_FullName", "get_Name", "getName", "getItemName" }) do
+        local name = clean_item_name(call(data, accessor))
+        if name ~= nil then return name end
+    end
+    for _, field in ipairs({ "_FullName", "_Name", "Name" }) do
+        local name = clean_item_name(get(data, field))
         if name ~= nil then return name end
     end
     return nil
