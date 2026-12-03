@@ -1,3 +1,8 @@
+## 1.3.8
+- Remove guessed ItemData name-field assumptions as the sole lookup path.
+- Add one-time runtime inspection of the actual ItemData type, name-related fields, and name-related methods to the REFramework log.
+- Show an explicit name-lookup failure label instead of displaying nil or a category as though it were an item name.
+
 ## 1.3.7
 - Restore the original Smart Auto Loot `get_size/get_element` item-list access as the primary path.
 - Resolve localized names through the game's `app.GA` item master data before SaveDataHelper fallbacks.
