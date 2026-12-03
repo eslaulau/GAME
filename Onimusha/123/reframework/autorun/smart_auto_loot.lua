@@ -182,28 +182,41 @@ local function get_item_helper()
 end
 
 local function clean_item_name(value)
-    if type(value) ~= "string" then return nil end
+    -- Depending on the RE Engine binding, a managed System.String may not
+    -- arrive as a native Lua string. Convert it before applying name filters.
+    if type(value) ~= "string" then
+        local converted = call(value, "ToString")
+        if type(converted) == "string" then
+            value = converted
+        else
+            local ok, text_value = pcall(tostring, value)
+            if ok and type(text_value) == "string"
+                and not text_value:match("^userdata:")
+                and not text_value:match("^table:") then
+                value = text_value
+            else
+                return nil
+            end
+        end
+    end
+
     local name = value:gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" or name == "設定されていません" then return nil end
 
-    -- Some game helper variants return an item key together with the
-    -- localized label. Remove numeric key wrappers/prefixes/suffixes first.
+    -- Remove only recognizable internal-key wrappers. Do not reject ordinary
+    -- localized names merely because the actual item name contains digits.
     name = name:gsub("^%[%s*[%w_%-]+%s*%]%s*", "")
     name = name:gsub("^[Ii][Dd][：:%s_%-]*[%w_%-]+[%s:：%-]+", "")
     name = name:gsub("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+[%s:：%-]+", "")
     name = name:gsub("^%d+[%s:：_%-]+", "")
-    name = name:gsub("[%s%(（#：:_%-]*%d+[%s%)）]*$", "")
     name = name:gsub("^%s+", ""):gsub("%s+$", "")
 
-    -- A remaining numeric/alphanumeric token is an internal key, not a name.
     if name == "" or name:match("^%d+$") or name:match("^0[xX][%da-fA-F]+$")
         or name:match("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+$")
         or name:match("^[Ii][Dd][：:]?%s*[%w_%-]+$")
         or name:match("^[%w_%-]+$") and name:match("%d") then
         return nil
     end
-    -- Never display strings that still contain a numeric item identifier.
-    if name:match("%d") then return nil end
     return name
 end
 
