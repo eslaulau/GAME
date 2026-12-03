@@ -1,3 +1,8 @@
+## 1.3.6
+- Fixed localized item-name conversion for managed string return values.
+- Removed the over-aggressive rule that rejected every item name containing digits.
+- Continue filtering recognizable internal IDs; world labels remain item name plus distance only.
+
 # 更新记录
 
 ## 1.3.5
