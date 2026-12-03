@@ -4,7 +4,7 @@
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.5"
+local VERSION = "1.3.3.1"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -186,8 +186,8 @@ local function clean_item_name(value)
     local name = value:gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" or name == "設定されていません" then return nil end
 
-    -- Some game helper variants return an item key together with the
-    -- localized label. Remove numeric key wrappers/prefixes/suffixes first.
+    -- Remove an internal item key when the helper combines it with the
+    -- localized name, while preserving digits that are part of a real name.
     name = name:gsub("^%[%s*[%w_%-]+%s*%]%s*", "")
     name = name:gsub("^[Ii][Dd][：:%s_%-]*[%w_%-]+[%s:：%-]+", "")
     name = name:gsub("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+[%s:：%-]+", "")
@@ -195,15 +195,11 @@ local function clean_item_name(value)
     name = name:gsub("[%s%(（#：:_%-]*%d+[%s%)）]*$", "")
     name = name:gsub("^%s+", ""):gsub("%s+$", "")
 
-    -- A remaining numeric/alphanumeric token is an internal key, not a name.
     if name == "" or name:match("^%d+$") or name:match("^0[xX][%da-fA-F]+$")
         or name:match("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+$")
-        or name:match("^[Ii][Dd][：:]?%s*[%w_%-]+$")
-        or name:match("^[%w_%-]+$") and name:match("%d") then
+        or name:match("^[Ii][Dd][：:]?%s*[%w_%-]+$") then
         return nil
     end
-    -- Never display strings that still contain a numeric item identifier.
-    if name:match("%d") then return nil end
     return name
 end
 
@@ -223,12 +219,10 @@ local function display_item_name(value)
     local name = clean_item_name(value)
     if name == nil then return nil end
 
-    -- The helper may prepend a target category to the actual localized item
-    -- name. The world marker should contain only the item name.
+    -- Remove category labels if a helper includes them in the returned text.
     local prefixes = {
         "采集物 / 地面物品", "采集物/地面物品",
-        "采集物", "地面物品", "收集物品", "收集物",
-        "道具", "物品"
+        "采集物", "地面物品", "收集物品", "收集物", "道具", "物品"
     }
     for _, prefix in ipairs(prefixes) do
         if name:sub(1, #prefix) == prefix then
