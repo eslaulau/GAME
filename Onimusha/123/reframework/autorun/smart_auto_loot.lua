@@ -1,10 +1,10 @@
--- Onimusha Nearby Item Radar 1.3.3
+-- Onimusha Nearby Item Radar 1.3.8
 -- Based on Smart Auto Loot 1.0.0 by william1205.
 -- Read-only radar for Onimusha: Way of the Sword.
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.7"
+local VERSION = "1.3.8"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -221,6 +221,7 @@ local function clean_item_name(value)
 end
 
 local item_master = nil
+local item_data_debugged = {}
 local function get_item_master()
     if item_master ~= nil then return item_master end
     local ok, master = pcall(function()
@@ -229,22 +230,72 @@ local function get_item_master()
         local various = method and method:call(nil)
         return call(various, "get_ItemData")
     end)
-    if ok then item_master = master end
+    if ok and master ~= nil then item_master = master end
     return item_master
+end
+
+local function debug_item_data(data, item_id)
+    if data == nil then return end
+    local ok_td, td = pcall(data.get_type_definition, data)
+    if not ok_td or td == nil then
+        log.info(LOG_TAG .. "ItemData inspect: item_id=" .. tostring(item_id) .. " type unavailable")
+        return
+    end
+    local ok_name, type_name = pcall(td.get_full_name, td)
+    type_name = ok_name and type_name or "unknown"
+    if item_data_debugged[type_name] then return end
+    item_data_debugged[type_name] = true
+
+    log.info(LOG_TAG .. "ItemData type=" .. tostring(type_name) .. " item_id=" .. tostring(item_id))
+    local ok_fields, fields = pcall(td.get_fields, td)
+    if ok_fields and type(fields) == "table" then
+        for _, field in ipairs(fields) do
+            local ok_field_name, field_name = pcall(field.get_name, field)
+            if ok_field_name and type(field_name) == "string"
+                and field_name:lower():find("name", 1, true) then
+                local value = get(data, field_name)
+                log.info(LOG_TAG .. "ItemData field " .. field_name .. "=" .. tostring(value))
+            end
+        end
+    else
+        log.info(LOG_TAG .. "ItemData fields enumeration unavailable")
+    end
+
+    local ok_methods, methods = pcall(td.get_methods, td)
+    if ok_methods and type(methods) == "table" then
+        for _, method in ipairs(methods) do
+            local ok_method_name, method_name = pcall(method.get_name, method)
+            if ok_method_name and type(method_name) == "string"
+                and method_name:lower():find("name", 1, true) then
+                local ok_value, value = pcall(data.call, data, method_name)
+                log.info(LOG_TAG .. "ItemData method " .. method_name .. " => "
+                    .. (ok_value and tostring(value) or "call failed"))
+            end
+        end
+    else
+        log.info(LOG_TAG .. "ItemData methods enumeration unavailable")
+    end
 end
 
 local function item_data_name(item_id)
     local master = get_item_master()
     if master == nil then return nil end
-    local data = call(master, "getDataByFixedId", item_id)
+    local id = item_id & 0xFFFFFFFF
+    local data = call(master, "getDataByFixedId", id)
     if data == nil then return nil end
 
-    -- Try the localized name accessors exposed by different ItemData builds.
-    for _, accessor in ipairs({ "get_FullName", "get_Name", "getName", "getItemName" }) do
-        local name = clean_item_name(call(data, accessor))
+    debug_item_data(data, id)
+
+    -- Try only accessors that can be verified at runtime; inspect output type
+    -- and keep nil/non-string engine wrappers out of the on-screen label.
+    for _, accessor in ipairs({ "get_FullName", "get_Name", "getName", "getItemName",
+        "get_NameText", "get_NameString", "get_DisplayName", "get_ItemName" }) do
+        local value = call(data, accessor)
+        local name = clean_item_name(value)
         if name ~= nil then return name end
     end
-    for _, field in ipairs({ "_FullName", "_Name", "Name" }) do
+    for _, field in ipairs({ "_FullName", "_Name", "Name", "_NameText",
+        "_NameString", "_DisplayName", "_ItemName" }) do
         local name = clean_item_name(get(data, field))
         if name ~= nil then return name end
     end
@@ -398,7 +449,7 @@ local function scan()
                             local dx, dy, dz = p.x - player.x, p.y - player.y, p.z - player.z
                             local distance_sq = dx * dx + dy * dy + dz * dz
                             if distance_sq <= radius_sq and (not cfg.on_screen or on_screen(p)) then
-                                local label = get_item_names(gimmick) or "未知物品"
+                                local label = get_item_names(gimmick) or "名称读取失败"
                                 found[#found + 1] = {
                                     name = label,
                                     kind = KIND_NAMES[kind] or "物品",
