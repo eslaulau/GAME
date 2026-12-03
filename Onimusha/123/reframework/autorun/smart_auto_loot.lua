@@ -4,7 +4,7 @@
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.3.1"
+local VERSION = "1.3.3"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -186,17 +186,15 @@ local function clean_item_name(value)
     local name = value:gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" or name == "設定されていません" then return nil end
 
-    -- Remove an internal item key when the helper combines it with the
-    -- localized name, while preserving digits that are part of a real name.
-    name = name:gsub("^%[%s*[%w_%-]+%s*%]%s*", "")
-    name = name:gsub("^[Ii][Dd][：:%s_%-]*[%w_%-]+[%s:：%-]+", "")
-    name = name:gsub("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+[%s:：%-]+", "")
+    -- Hide an item ID attached to the localized gathering-item name.
+    name = name:gsub("^[Ii][Dd][：:%s_%-]*%d+[%s:：_%-]+", "")
     name = name:gsub("^%d+[%s:：_%-]+", "")
-    name = name:gsub("[%s%(（#：:_%-]*%d+[%s%)）]*$", "")
+    name = name:gsub("[%s%[%(%（#：:_%-]*[Ii][Dd][：:%s_%-]*%d+[%]%）%)%s]*$", "")
+    name = name:gsub("[%s%[%(%（#：:_%-]*%d+[%]%）%)%s]*$", "")
     name = name:gsub("^%s+", ""):gsub("%s+$", "")
 
     if name == "" or name:match("^%d+$") or name:match("^0[xX][%da-fA-F]+$")
-        or name:match("^[Ii][Tt][Ee][Mm][_%-%s]*[%w_%-]+$")
+        or name:match("^[Ii][Tt][Ee][Mm][_%-%s]*%d+$")
         or name:match("^[Ii][Dd][：:]?%s*[%w_%-]+$") then
         return nil
     end
@@ -213,26 +211,6 @@ local function item_name(item_id)
     name = clean_item_name(call(helper, "getItemName", item_id))
     if name ~= nil then return name end
     return nil
-end
-
-local function display_item_name(value)
-    local name = clean_item_name(value)
-    if name == nil then return nil end
-
-    -- Remove category labels if a helper includes them in the returned text.
-    local prefixes = {
-        "采集物 / 地面物品", "采集物/地面物品",
-        "采集物", "地面物品", "收集物品", "收集物", "道具", "物品"
-    }
-    for _, prefix in ipairs(prefixes) do
-        if name:sub(1, #prefix) == prefix then
-            name = name:sub(#prefix + 1):gsub("^%s*[:：、%-]?%s*", "")
-            break
-        end
-    end
-    name = name:gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" then return nil end
-    return name
 end
 
 local function get_item_names(gimmick)
@@ -269,7 +247,7 @@ local function get_item_names(gimmick)
             end
             if type(id) == "number" and not seen[id] then
                 seen[id] = true
-                local name = display_item_name(item_name(id))
+                local name = item_name(id)
                 if name ~= nil then names[#names + 1] = name end
             end
         end
@@ -340,7 +318,7 @@ local function scan()
                             local dx, dy, dz = p.x - player.x, p.y - player.y, p.z - player.z
                             local distance_sq = dx * dx + dy * dy + dz * dz
                             if distance_sq <= radius_sq and (not cfg.on_screen or on_screen(p)) then
-                                local label = get_item_names(gimmick) or "未知物品"
+                                local label = get_item_names(gimmick) or KIND_NAMES[kind] or "附近目标"
                                 found[#found + 1] = {
                                     name = label,
                                     kind = KIND_NAMES[kind] or "物品",
