@@ -1,3 +1,6 @@
+## Current version: 1.3.4 (restored)
+- Restored the Lua source to the exact 1.3.4 revision. Later experimental item-name lookup changes are no longer in the active source.
+
 ## 1.3.8
 - Remove guessed ItemData name-field assumptions as the sole lookup path.
 - Add one-time runtime inspection of the actual ItemData type, name-related fields, and name-related methods to the REFramework log.
