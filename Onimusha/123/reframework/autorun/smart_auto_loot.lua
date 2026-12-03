@@ -4,7 +4,7 @@
 -- This script scans the game's own gimmick search lists and NEVER interacts with targets.
 
 local NAME = "附近物品雷达"
-local VERSION = "1.3.6"
+local VERSION = "1.3.7"
 local CONFIG = "smart_auto_loot.json"
 local LOG_TAG = "[NearbyItemRadar] "
 
@@ -220,12 +220,53 @@ local function clean_item_name(value)
     return name
 end
 
+local item_master = nil
+local function get_item_master()
+    if item_master ~= nil then return item_master end
+    local ok, master = pcall(function()
+        local ga = sdk.find_type_definition("app.GA")
+        local method = ga and ga:get_method("get_VariousData")
+        local various = method and method:call(nil)
+        return call(various, "get_ItemData")
+    end)
+    if ok then item_master = master end
+    return item_master
+end
+
+local function item_data_name(item_id)
+    local master = get_item_master()
+    if master == nil then return nil end
+    local data = call(master, "getDataByFixedId", item_id)
+    if data == nil then return nil end
+
+    -- Try the localized name accessors exposed by different ItemData builds.
+    local candidates = {
+        call(data, "get_FullName"),
+        call(data, "get_Name"),
+        call(data, "getName"),
+        call(data, "getItemName"),
+        get(data, "_FullName"),
+        get(data, "_Name"),
+        get(data, "Name")
+    }
+    for _, value in ipairs(candidates) do
+        local name = clean_item_name(value)
+        if name ~= nil then return name end
+    end
+    return nil
+end
+
 local function item_name(item_id)
     if type(item_id) ~= "number" then return nil end
+
+    -- Prefer the game's item master data (same database used by the original
+    -- Smart Auto Loot for item categories), then try SaveDataHelper variants.
+    local name = item_data_name(item_id)
+    if name ~= nil then return name end
+
     local helper = get_item_helper()
     if helper == nil then return nil end
-
-    local name = clean_item_name(call(helper, "getItemFullName", item_id))
+    name = clean_item_name(call(helper, "getItemFullName", item_id))
     if name ~= nil then return name end
     name = clean_item_name(call(helper, "getItemName", item_id))
     if name ~= nil then return name end
@@ -260,17 +301,20 @@ local function get_item_names(gimmick)
     local pair_list = call(unique, "getIdAmountPairItemList")
     if pair_list == nil then return nil end
 
-    -- RE Engine managed arrays commonly expose _Array/_Count rather than
-    -- get_size/get_element. Support both layouts to avoid losing item names.
-    local array = get(pair_list, "_Array")
-    local count = get(pair_list, "_Count")
-    local use_managed_array = array ~= nil and type(count) == "number"
-    if not use_managed_array then
-        local ok_count, legacy_count = pcall(function() return pair_list:get_size() end)
-        if ok_count and type(legacy_count) == "number" then count = legacy_count
-        else return nil end
+    -- Keep the original mod's proven get_size/get_element access first.
+    -- Fall back to the managed-array layout only when that API is unavailable.
+    local ok_count, legacy_count = pcall(function() return pair_list:get_size() end)
+    local array, count, use_managed_array
+    if ok_count and type(legacy_count) == "number" then
+        count = legacy_count
+        use_managed_array = false
+    else
+        array = get(pair_list, "_Array")
+        count = get(pair_list, "_Count")
+        use_managed_array = array ~= nil and type(count) == "number"
     end
-    if count <= 0 then return nil end
+    if not use_managed_array and (type(count) ~= "number" or count <= 0) then return nil end
+    if type(count) ~= "number" or count <= 0 then return nil end
 
     local names, seen = {}, {}
     for i = 0, math.min(count - 1, 5) do
